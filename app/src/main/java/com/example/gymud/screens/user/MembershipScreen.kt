@@ -282,7 +282,6 @@ fun MembershipScreen() {
         }
     }
 
-    // Modal / Confirmación de Pago de Membresía
     planToPurchase?.let { plan ->
         AlertDialog(
             onDismissRequest = { planToPurchase = null },
