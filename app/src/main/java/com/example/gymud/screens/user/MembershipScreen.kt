@@ -18,9 +18,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,7 +47,13 @@ fun MembershipScreen(
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Planes a escoger, 1 = Historial de pagos
+
+    // Estado del plan en proceso de selección y diálogos
     var planToPurchase by remember { mutableStateOf<MembershipPlan?>(null) }
+    var showNoticeDialog by remember { mutableStateOf(false) }
+    var showPaymentDialog by remember { mutableStateOf(false) }
+    var showLimitReachedDialog by remember { mutableStateOf(false) }
+
     var selectedPaymentMethod by remember { mutableStateOf("Nequi / Daviplata") }
 
     val paymentHistoryList by membershipViewModel.paymentHistory.collectAsState()
@@ -64,6 +72,16 @@ fun MembershipScreen(
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             membershipViewModel.clearMessage()
         }
+    }
+
+    // Membresías vigentes (activas o programadas)
+    val activeOrQueuedList = membershipViewModel.getActiveOrQueuedMemberships()
+
+    // Fecha en que vence la membresía más lejana del usuario
+    val lastExpiryDate = if (activeOrQueuedList.isNotEmpty()) {
+        activeOrQueuedList.first().endDate
+    } else {
+        activePlanInfo.second
     }
 
     // Planes disponibles
@@ -157,6 +175,7 @@ fun MembershipScreen(
         ActiveMembershipCard(
             planName = activePlanInfo.first,
             expiryDate = activePlanInfo.second,
+            queuedCount = activeOrQueuedList.size,
             onRenewClick = { selectedTab = 0 }
         )
 
@@ -235,7 +254,17 @@ fun MembershipScreen(
                 availablePlans.forEach { plan ->
                     PlanItemCard(
                         plan = plan,
-                        onSelectPlan = { planToPurchase = plan }
+                        onSelectPlan = {
+                            planToPurchase = plan
+                            val currentActiveCount = membershipViewModel.getActiveOrQueuedMemberships().size
+                            if (currentActiveCount >= 2) {
+                                showLimitReachedDialog = true
+                            } else if (currentActiveCount == 1) {
+                                showNoticeDialog = true
+                            } else {
+                                showPaymentDialog = true
+                            }
+                        }
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
@@ -262,9 +291,156 @@ fun MembershipScreen(
         }
     }
 
-    planToPurchase?.let { plan ->
+    // 1. DIÁLOGO DE LÍMITE ALCANZADO (Máximo 2 membresías)
+    if (showLimitReachedDialog) {
         AlertDialog(
-            onDismissRequest = { if (!isProcessing) planToPurchase = null },
+            onDismissRequest = {
+                showLimitReachedDialog = false
+                planToPurchase = null
+            },
+            containerColor = GymudSurface,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFFE53935),
+                    modifier = Modifier.size(36.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Límite de Membresías Alcanzado",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Actualmente ya tienes 2 membresías registradas en tu cuenta (una activa y una programada para cuando venza la primera).",
+                        color = Color.LightGray,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = Color(0xFFE53935).copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE53935).copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = "No es posible adquirir una tercera membresía hasta que finalice al menos una de tus membresías actuales.",
+                            color = Color(0xFFFF8A80),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLimitReachedDialog = false
+                        planToPurchase = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = GymudYellow, contentColor = Color.Black)
+                ) {
+                    Text("Entendido", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    // 2. DIÁLOGO DE AVISO DE VIGENCIA CONSECUTIVA (Cuando ya se tiene 1 membresía activa)
+    if (showNoticeDialog && planToPurchase != null) {
+        val plan = planToPurchase!!
+        AlertDialog(
+            onDismissRequest = {
+                showNoticeDialog = false
+                planToPurchase = null
+            },
+            containerColor = GymudSurface,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = GymudYellow,
+                    modifier = Modifier.size(36.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Aviso de Renovación Programada",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Ya tienes una membresía activa (${activePlanInfo.first}) que vence el $lastExpiryDate.",
+                        color = Color.LightGray,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = GymudYellow.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, GymudYellow.copy(alpha = 0.4f))
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "ℹ️ Inicio de Vigencia Consecutiva:",
+                                color = GymudYellow,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Si compras este nuevo plan (${plan.name}), comenzará a regir automáticamente a partir del $lastExpiryDate, justo cuando finalice tu plan actual.",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNoticeDialog = false
+                        showPaymentDialog = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = GymudYellow, contentColor = Color.Black)
+                ) {
+                    Text("Aceptar y Continuar al Pago", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNoticeDialog = false
+                        planToPurchase = null
+                    }
+                ) {
+                    Text("Cancelar", color = Color.Gray)
+                }
+            }
+        )
+    }
+
+    // 3. DIÁLOGO DE SELECCIÓN DE MÉTODO DE PAGO
+    if (showPaymentDialog && planToPurchase != null) {
+        val plan = planToPurchase!!
+        AlertDialog(
+            onDismissRequest = {
+                if (!isProcessing) {
+                    showPaymentDialog = false
+                    planToPurchase = null
+                }
+            },
             containerColor = GymudSurface,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,6 +474,16 @@ fun MembershipScreen(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
+
+                    if (activeOrQueuedList.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "📅 Comenzará a regir el: $lastExpiryDate",
+                            color = Color(0xFF64B5F6),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -340,6 +526,7 @@ fun MembershipScreen(
                             userId = userId,
                             userName = userName,
                             onSuccess = {
+                                showPaymentDialog = false
                                 planToPurchase = null
                                 selectedTab = 1
                             }
@@ -357,7 +544,10 @@ fun MembershipScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { planToPurchase = null },
+                    onClick = {
+                        showPaymentDialog = false
+                        planToPurchase = null
+                    },
                     enabled = !isProcessing
                 ) {
                     Text("Cancelar", color = Color.Gray)
@@ -371,6 +561,7 @@ fun MembershipScreen(
 fun ActiveMembershipCard(
     planName: String,
     expiryDate: String,
+    queuedCount: Int = 1,
     onRenewClick: () -> Unit
 ) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -414,9 +605,9 @@ fun ActiveMembershipCard(
             }
 
             Surface(
-                color = Color(0xFF2E7D32).copy(alpha = 0.3f),
+                color = if (planName != "Sin membresía activa") Color(0xFF2E7D32).copy(alpha = 0.3f) else Color.Red.copy(alpha = 0.2f),
                 shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, Color(0xFF4CAF50))
+                border = BorderStroke(1.dp, if (planName != "Sin membresía activa") Color(0xFF4CAF50) else Color.Red)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -425,7 +616,7 @@ fun ActiveMembershipCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = Color(0xFF4CAF50),
+                        tint = if (planName != "Sin membresía activa") Color(0xFF4CAF50) else Color.Red,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -461,16 +652,31 @@ fun ActiveMembershipCard(
                 )
             }
 
-            TextButton(
-                onClick = onRenewClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) {
-                Text(
-                    text = "Renovar Plan",
-                    color = GymudYellow,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            if (queuedCount < 2) {
+                TextButton(
+                    onClick = onRenewClick,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "Renovar Plan",
+                        color = GymudYellow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                Surface(
+                    color = GymudYellow.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Plan Programado",
+                        color = GymudYellow,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -663,13 +869,19 @@ fun PaymentHistoryCard(history: MembershipPaymentHistory) {
                     fontWeight = FontWeight.Bold
                 )
 
+                val (badgeBg, badgeText) = when (history.status) {
+                    "ACTIVA" -> Pair(Color(0xFF2E7D32).copy(alpha = 0.3f), Color(0xFF4CAF50))
+                    "PROGRAMADA" -> Pair(Color(0xFF1565C0).copy(alpha = 0.3f), Color(0xFF64B5F6))
+                    else -> Pair(Color.White.copy(alpha = 0.1f), Color.Gray)
+                }
+
                 Surface(
-                    color = if (history.status == "ACTIVA") Color(0xFF2E7D32).copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f),
+                    color = badgeBg,
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
                         text = history.status,
-                        color = if (history.status == "ACTIVA") Color(0xFF4CAF50) else Color.Gray,
+                        color = badgeText,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MembershipViewModel(
     private val repository: MembershipRepository = MembershipRepository()
@@ -43,6 +46,20 @@ class MembershipViewModel(
             .launchIn(viewModelScope)
     }
 
+    // Retorna las membresías activas o programadas (cuya fecha de fin aún no vence)
+    fun getActiveOrQueuedMemberships(): List<MembershipPaymentHistory> {
+        val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+        val currentDate = Date()
+        return _paymentHistory.value.filter { payment ->
+            try {
+                val endDate = dateFormat.parse(payment.endDate)
+                endDate != null && endDate.after(Date(currentDate.time - 24 * 60 * 60 * 1000))
+            } catch (e: Exception) {
+                false
+            }
+        }
+    }
+
     fun purchasePlan(
         plan: MembershipPlan,
         paymentMethod: String,
@@ -55,12 +72,12 @@ class MembershipViewModel(
             repository.purchaseOrRenewMembership(plan, paymentMethod, userId, userName).fold(
                 onSuccess = {
                     _isProcessing.value = false
-                    _message.value = "¡Membresía ${plan.name} activada con éxito!"
+                    _message.value = "¡Membresía ${plan.name} registrada con éxito!"
                     onSuccess()
                 },
                 onFailure = { error ->
                     _isProcessing.value = false
-                    _message.value = "Error al procesar el pago: ${error.localizedMessage}"
+                    _message.value = error.localizedMessage ?: "Error al procesar el pago"
                 }
             )
         }

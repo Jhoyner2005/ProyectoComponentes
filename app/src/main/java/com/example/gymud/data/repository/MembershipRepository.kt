@@ -23,7 +23,7 @@ class MembershipRepository(
     private val currentUid: String?
         get() = auth.currentUser?.uid
 
-    // Comprar o renovar membresía y registrar el ingreso financiero en Firestore
+    // Comprar o renovar membresía con fechas consecutivas y límite de 2 membresías activas/programadas
     suspend fun purchaseOrRenewMembership(
         plan: MembershipPlan,
         paymentMethod: String,
@@ -34,8 +34,55 @@ class MembershipRepository(
         return try {
             val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
             val currentDate = Date()
+
+            // 1. Obtener historial para verificar membresías vigentes (activas o programadas)
+            val historyDocs = firestore.collection("users")
+                .document(uidToUse)
+                .collection("membership_history")
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .get()
+                .await()
+
+            val historyList = historyDocs.toObjects(MembershipPaymentHistory::class.java)
+
+            // Filtrar las membresías cuya fecha final aún no ha vencido
+            val activeOrQueued = historyList.filter { payment ->
+                try {
+                    val endDate = dateFormat.parse(payment.endDate)
+                    endDate != null && endDate.after(Date(currentDate.time - 24 * 60 * 60 * 1000))
+                } catch (e: Exception) {
+                    false
+                }
+            }
+
+            // REGLA: Máximo 2 membresías (1 activa + 1 programada)
+            if (activeOrQueued.size >= 2) {
+                return Result.failure(
+                    Exception("LÍMITE ALCANZADO: Ya tienes 2 membresías registradas (una activa y una programada). No puedes adquirir más hasta que venza tu plan actual.")
+                )
+            }
+
+            // 2. Determinar la Fecha de Inicio y Estado
+            val startDate: Date
+            val status: String
+
+            if (activeOrQueued.isNotEmpty()) {
+                // Si ya tiene una membresía activa, la nueva iniciará justo el día que termine la más lejana
+                val latestEndDate = activeOrQueued.mapNotNull {
+                    try { dateFormat.parse(it.endDate) } catch (e: Exception) { null }
+                }.maxOrNull() ?: currentDate
+
+                startDate = latestEndDate
+                status = "PROGRAMADA"
+            } else {
+                // Si no tiene ninguna membresía activa, inicia el día de hoy
+                startDate = currentDate
+                status = "ACTIVA"
+            }
+
+            // Calcular fecha de vencimiento según la duración del plan
             val calendar = Calendar.getInstance()
-            calendar.time = currentDate
+            calendar.time = startDate
 
             when (plan.id) {
                 "plan_daily" -> calendar.add(Calendar.DAY_OF_YEAR, 1)
@@ -45,11 +92,11 @@ class MembershipRepository(
                 else -> calendar.add(Calendar.YEAR, 1)
             }
 
-            val startDateStr = dateFormat.format(currentDate)
+            val startDateStr = dateFormat.format(startDate)
             val endDateStr = dateFormat.format(calendar.time)
             val paymentId = "pay_${System.currentTimeMillis()}"
 
-            // 1. Crear objeto de historial de pago
+            // 3. Crear el registro en el historial de pagos
             val paymentHistory = MembershipPaymentHistory(
                 id = paymentId,
                 userId = uidToUse,
@@ -57,15 +104,14 @@ class MembershipRepository(
                 planName = plan.name,
                 amountDisplay = plan.priceDisplay,
                 amount = plan.priceAmount,
-                paymentDate = startDateStr,
+                paymentDate = dateFormat.format(currentDate),
                 startDate = startDateStr,
                 endDate = endDateStr,
                 paymentMethod = paymentMethod,
-                status = "ACTIVA",
+                status = status,
                 timestamp = System.currentTimeMillis()
             )
 
-            // Guardar historial en la subcolección del usuario
             firestore.collection("users")
                 .document(uidToUse)
                 .collection("membership_history")
@@ -73,27 +119,31 @@ class MembershipRepository(
                 .set(paymentHistory)
                 .await()
 
-            // 2. Actualizar estado del usuario en la colección 'users'
+            // 4. Actualizar estado del usuario en la colección 'users'
+            val updateData = mutableMapOf<String, Any>(
+                "membershipActive" to true,
+                "isMembershipActive" to true,
+                "lastPaymentAmount" to plan.priceAmount,
+                "activePlanExpiry" to endDateStr
+            )
+
+            // Si es la primera membresía activa, guardar el nombre del plan
+            if (activeOrQueued.isEmpty()) {
+                updateData["activePlanName"] = plan.name
+            }
+
             firestore.collection("users")
                 .document(uidToUse)
-                .update(
-                    mapOf(
-                        "membershipActive" to true,
-                        "isMembershipActive" to true,
-                        "activePlanName" to plan.name,
-                        "activePlanExpiry" to endDateStr,
-                        "lastPaymentAmount" to plan.priceAmount
-                    )
-                )
+                .update(updateData)
                 .await()
 
-            // 3. Registrar el INGRESO en la colección 'finances' para el tablero Admin
+            // 5. Registrar el ingreso financiero para el Admin Dashboard
             val financeDocRef = firestore.collection("finances").document()
             val financeEntry = Finances(
                 id = financeDocRef.id,
                 type = "INCOME",
                 amount = plan.priceAmount,
-                concept = "Membresía ${plan.name} - $userName",
+                concept = "Membresía ${plan.name} - $userName ($status)",
                 date = Timestamp.now(),
                 userId = uidToUse
             )
@@ -105,7 +155,7 @@ class MembershipRepository(
         }
     }
 
-    // Escuchar el historial de pagos del usuario en tiempo real
+    // Escuchar historial de pagos en tiempo real
     fun getPaymentHistoryStream(userId: String = ""): Flow<List<MembershipPaymentHistory>> = callbackFlow {
         val uidToUse = if (userId.isNotEmpty()) userId else currentUid
         if (uidToUse.isNullOrEmpty()) {
@@ -131,7 +181,7 @@ class MembershipRepository(
         awaitClose { listener.remove() }
     }
 
-    // Obtener membresía activa del usuario desde Firestore
+    // Obtener información de la membresía activa del usuario desde Firestore
     fun getActiveMembershipStream(userId: String = ""): Flow<Pair<String, String>> = callbackFlow {
         val uidToUse = if (userId.isNotEmpty()) userId else currentUid
         if (uidToUse.isNullOrEmpty()) {
