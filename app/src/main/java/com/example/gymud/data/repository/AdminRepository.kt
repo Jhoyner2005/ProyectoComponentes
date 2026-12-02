@@ -1,5 +1,6 @@
 package com.example.gymud.data.repository
 
+import com.example.gymud.data.model.Finances
 import com.example.gymud.data.model.Inventory
 import com.example.gymud.data.model.User
 import com.google.firebase.firestore.FirebaseFirestore
@@ -111,5 +112,21 @@ class AdminRepository {
 
     suspend fun toggleInventoryStatus(itemId: String, isDamaged: Boolean): Result<Unit> {
         return reportInventoryDamage(itemId, isDamaged, "")
+    }
+
+    // Escuchar ingresos y finanzas del gimnasio en tiempo real
+    fun getFinancesStream(): Flow<List<Finances>> = callbackFlow {
+        val listener = firestore.collection("finances")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(Finances::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(items)
+            }
+        awaitClose { listener.remove() }
     }
 }

@@ -216,7 +216,10 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("user_membership") {
-                            MembershipScreen()
+                            MembershipScreen(
+                                userId = currentUserId,
+                                userName = currentUserName
+                            )
                         }
 
                         // TRAINER DIRECTORY

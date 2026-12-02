@@ -25,8 +25,12 @@ class AdminViewModel : ViewModel() {
         list.count { it.isMembershipActive }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val totalMonthlyIncome: StateFlow<Double> = users.map { list ->
-        list.sumOf { it.lastPaymentAmount }
+    val finances = repository.getFinancesStream()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Suma en tiempo real de todos los ingresos (inscripciones y renovaciones de membresías)
+    val totalMonthlyIncome: StateFlow<Double> = finances.map { list ->
+        list.filter { it.type == "INCOME" }.sumOf { it.amount }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     private val _message = MutableStateFlow<String?>(null)

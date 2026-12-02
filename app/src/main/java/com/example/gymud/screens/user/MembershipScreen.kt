@@ -31,24 +31,40 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gymud.data.model.MembershipPaymentHistory
 import com.example.gymud.data.model.MembershipPlan
 import com.example.gymud.screens.common.*
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import com.example.gymud.viewmodel.MembershipViewModel
 
 @Composable
-fun MembershipScreen() {
+fun MembershipScreen(
+    userId: String = "",
+    userName: String = "",
+    membershipViewModel: MembershipViewModel = viewModel()
+) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Planes a escoger, 1 = Historial de pagos
     var planToPurchase by remember { mutableStateOf<MembershipPlan?>(null) }
     var selectedPaymentMethod by remember { mutableStateOf("Nequi / Daviplata") }
 
-    // Membresía activa del usuario
-    var activePlanName by remember { mutableStateOf("Plan Anual VIP") }
-    var activePlanExpiry by remember { mutableStateOf("15 de Noviembre, 2026") }
+    val paymentHistoryList by membershipViewModel.paymentHistory.collectAsState()
+    val activePlanInfo by membershipViewModel.activePlanInfo.collectAsState()
+    val isProcessing by membershipViewModel.isProcessing.collectAsState()
+    val uiMessage by membershipViewModel.message.collectAsState()
+
+    LaunchedEffect(userId) {
+        if (userId.isNotEmpty()) {
+            membershipViewModel.loadUserData(userId)
+        }
+    }
+
+    LaunchedEffect(uiMessage) {
+        uiMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            membershipViewModel.clearMessage()
+        }
+    }
 
     // Planes disponibles
     val availablePlans = remember {
@@ -129,42 +145,6 @@ fun MembershipScreen() {
         )
     }
 
-    // Historial de pagos realizados
-    val paymentHistoryList = remember {
-        mutableStateListOf(
-            MembershipPaymentHistory(
-                id = "pay_001",
-                planName = "Plan Anual VIP",
-                amountDisplay = "$790.000 COP",
-                paymentDate = "15 Nov 2025",
-                startDate = "15 Nov 2025",
-                endDate = "15 Nov 2026",
-                paymentMethod = "Tarjeta de Credito **** 4521",
-                status = "ACTIVA"
-            ),
-            MembershipPaymentHistory(
-                id = "pay_002",
-                planName = "Plan Trimestral Pro",
-                amountDisplay = "$240.000 COP",
-                paymentDate = "15 Ago 2025",
-                startDate = "15 Ago 2025",
-                endDate = "15 Nov 2025",
-                paymentMethod = "Nequi / N° Ref 98412",
-                status = "COMPLETADA"
-            ),
-            MembershipPaymentHistory(
-                id = "pay_003",
-                planName = "Plan Mensual Basico",
-                amountDisplay = "$90.000 COP",
-                paymentDate = "15 Jul 2025",
-                startDate = "15 Jul 2025",
-                endDate = "15 Ago 2025",
-                paymentMethod = "PSE / Bancolombia",
-                status = "COMPLETADA"
-            )
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -173,10 +153,10 @@ fun MembershipScreen() {
     ) {
         ScreenTitle("Mi Membresía", "Gestion de suscripciones y pagos")
 
-        // Membresía Activa actual
+        // Membresía Activa actual desde Firestore
         ActiveMembershipCard(
-            planName = activePlanName,
-            expiryDate = activePlanExpiry,
+            planName = activePlanInfo.first,
+            expiryDate = activePlanInfo.second,
             onRenewClick = { selectedTab = 0 }
         )
 
@@ -236,7 +216,7 @@ fun MembershipScreen() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // pestaña seleccionada
+        // Pestaña seleccionada
         if (selectedTab == 0) {
             // LISTA DE PLANES A ESCOGER
             Column(
@@ -284,7 +264,7 @@ fun MembershipScreen() {
 
     planToPurchase?.let { plan ->
         AlertDialog(
-            onDismissRequest = { planToPurchase = null },
+            onDismissRequest = { if (!isProcessing) planToPurchase = null },
             containerColor = GymudSurface,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -336,12 +316,13 @@ fun MembershipScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedPaymentMethod = option }
+                                .clickable(enabled = !isProcessing) { selectedPaymentMethod = option }
                                 .padding(vertical = 4.dp)
                         ) {
                             RadioButton(
                                 selected = selectedPaymentMethod == option,
                                 onClick = { selectedPaymentMethod = option },
+                                enabled = !isProcessing,
                                 colors = RadioButtonDefaults.colors(selectedColor = GymudYellow)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -353,48 +334,32 @@ fun MembershipScreen() {
             confirmButton = {
                 Button(
                     onClick = {
-                        val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-                        val currentDate = Date()
-                        val calendar = Calendar.getInstance()
-                        calendar.time = currentDate
-                        when (plan.id) {
-                            "plan_daily" -> calendar.add(Calendar.DAY_OF_YEAR, 1)
-                            "plan_monthly" -> calendar.add(Calendar.MONTH, 1)
-                            "plan_quarterly" -> calendar.add(Calendar.MONTH, 3)
-                            "plan_semiannual" -> calendar.add(Calendar.MONTH, 6)
-                            else -> calendar.add(Calendar.YEAR, 1)
-                        }
-                        val endDateStr = dateFormat.format(calendar.time)
-                        val startDateStr = dateFormat.format(currentDate)
-
-                        // Actualizar plan activo
-                        activePlanName = plan.name
-                        activePlanExpiry = endDateStr
-
-                        // Agregar al historial
-                        val newHistory = MembershipPaymentHistory(
-                            id = "pay_${System.currentTimeMillis()}",
-                            planName = plan.name,
-                            amountDisplay = plan.priceDisplay,
-                            paymentDate = startDateStr,
-                            startDate = startDateStr,
-                            endDate = endDateStr,
+                        membershipViewModel.purchasePlan(
+                            plan = plan,
                             paymentMethod = selectedPaymentMethod,
-                            status = "ACTIVA"
+                            userId = userId,
+                            userName = userName,
+                            onSuccess = {
+                                planToPurchase = null
+                                selectedTab = 1
+                            }
                         )
-                        paymentHistoryList.add(0, newHistory)
-
-                        Toast.makeText(context, "¡Membresía ${plan.name} activada con exito!", Toast.LENGTH_LONG).show()
-                        planToPurchase = null
-                        selectedTab = 1
                     },
+                    enabled = !isProcessing,
                     colors = ButtonDefaults.buttonColors(containerColor = GymudYellow, contentColor = Color.Black)
                 ) {
-                    Text("Pagar y Activar", fontWeight = FontWeight.Bold)
+                    if (isProcessing) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
+                    } else {
+                        Text("Pagar y Activar", fontWeight = FontWeight.Bold)
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { planToPurchase = null }) {
+                TextButton(
+                    onClick = { planToPurchase = null },
+                    enabled = !isProcessing
+                ) {
                     Text("Cancelar", color = Color.Gray)
                 }
             }
@@ -465,8 +430,8 @@ fun ActiveMembershipCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "ACTIVA",
-                        color = Color(0xFF4CAF50),
+                        text = if (planName != "Sin membresía activa") "ACTIVA" else "INACTIVA",
+                        color = if (planName != "Sin membresía activa") Color(0xFF4CAF50) else Color.Red,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
