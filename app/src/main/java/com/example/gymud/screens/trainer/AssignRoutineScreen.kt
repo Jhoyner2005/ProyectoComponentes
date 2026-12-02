@@ -123,7 +123,8 @@ fun AssignRoutineScreen(
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Selector de Cliente
+                // 1. Seleccionador de Cliente
+                //
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
@@ -290,6 +291,7 @@ fun AssignRoutineScreen(
                                     fontSize = 11.sp
                                 )
                             }
+
 
                             if (isSelected) {
                                 Surface(
