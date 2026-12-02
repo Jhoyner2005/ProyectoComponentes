@@ -24,6 +24,7 @@ import com.example.gymud.viewmodel.AdminViewModel
 import com.example.gymud.viewmodel.AuthState
 import com.example.gymud.viewmodel.AuthViewModel
 import com.example.gymud.viewmodel.ProgressViewModel
+import com.example.gymud.viewmodel.RoutineViewModel
 import com.example.gymud.viewmodel.TrainerViewModel
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -275,7 +276,12 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("user_routine") {
-                            UserRoutineScreen()
+                            val routineViewModel: RoutineViewModel = viewModel()
+                            UserRoutineScreen(
+                                userId = currentUserId,
+                                routineViewModel = routineViewModel,
+                                onBack = { navController.popBackStack() }
+                            )
                         }
 
                         composable("user_progress") {
@@ -320,7 +326,12 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("assign_routine") {
-                            AssignRoutineScreen()
+                            val routineViewModel: RoutineViewModel = viewModel()
+                            AssignRoutineScreen(
+                                trainerId = currentUserId,
+                                routineViewModel = routineViewModel,
+                                onBack = { navController.popBackStack() }
+                            )
                         }
 
                         // Trainer's assigned clients
