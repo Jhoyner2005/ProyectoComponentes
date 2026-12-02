@@ -24,7 +24,7 @@ import com.example.gymud.screens.common.*
 import com.example.gymud.viewmodel.ChatViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
-
+//
 @Composable
 fun ChatScreen(
     userId: String = "",
