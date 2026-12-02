@@ -1,6 +1,11 @@
 
 package com.example.gymud.screens.user
 
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,10 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gymud.screens.common.*
+import com.example.gymud.utils.NotificationHelper
 
 @Composable
 fun UserHomeScreen(
@@ -27,6 +34,27 @@ fun UserHomeScreen(
     onNavigateToChat: () -> Unit,
     onLogout: () -> Unit
 ) {
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            NotificationHelper.showMotivationalNotification(context)
+            Toast.makeText(context, "¡Notificación de motivación enviada!", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "Permiso de notificaciones denegado", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun triggerMotivationNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            NotificationHelper.showMotivationalNotification(context)
+            Toast.makeText(context, "¡Notificación de motivación enviada!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -48,19 +76,31 @@ fun UserHomeScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            TextButton(onClick = onLogout) {
-                Icon(
-                    imageVector = Icons.Default.ExitToApp,
-                    contentDescription = "Sign out",
-                    tint = GymudYellow
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { triggerMotivationNotification() }) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Motivación",
+                        tint = GymudYellow
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
-                Text(
-                    text = "Go out",
-                    color = GymudYellow
-                )
+                TextButton(onClick = onLogout) {
+                    Icon(
+                        imageVector = Icons.Default.ExitToApp,
+                        contentDescription = "Cerrar sesión",
+                        tint = GymudYellow
+                    )
+
+                    Spacer(modifier = Modifier.width(5.dp))
+
+                    Text(
+                        text = "Salir",
+                        color = GymudYellow
+                    )
+                }
             }
         }
 
@@ -68,7 +108,7 @@ fun UserHomeScreen(
 
         // Welcome message
         Text(
-            text = "¡Hello, ${userName}!",
+            text = "¡Hola, ${userName}!",
             color = Color.White,
             fontSize = 27.sp,
             fontWeight = FontWeight.Bold
@@ -77,16 +117,68 @@ fun UserHomeScreen(
         Spacer(modifier = Modifier.height(5.dp))
 
         Text(
-            text = "Welcome back to your training space.",
+            text = "Bienvenido de nuevo a tu espacio de entrenamiento.",
             color = Color.Gray,
             fontSize = 14.sp
         )
 
         Spacer(modifier = Modifier.height(28.dp))
 
+        // Motivational notification card
+        GlassCard(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = GymudYellow,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Inspiración Diaria",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Text(
+                    text = "Recibe notificaciones con frases motivacionales para inspirarte a dar lo mejor en cada entrenamiento.",
+                    color = Color.LightGray,
+                    fontSize = 13.sp
+                )
+
+                Button(
+                    onClick = { triggerMotivationNotification() },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GymudYellow,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "¡Enviar Frase Motivacional!",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
         // Training information
         Text(
-            text = "My training",
+            text = "Mi entrenamiento",
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -111,13 +203,13 @@ fun UserHomeScreen(
 
                 Column {
                     Text(
-                        text = "Next routine",
+                        text = "Próxima rutina",
                         color = Color.Gray,
                         fontSize = 13.sp
                     )
 
                     Text(
-                        text = "Pending assignment",
+                        text = "Asignación pendiente",
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
@@ -128,7 +220,7 @@ fun UserHomeScreen(
             Spacer(modifier = Modifier.height(15.dp))
 
             Text(
-                text = "Check your routines and record your progress to keep track of your physical activity.",
+                text = "Revisa tus rutinas y registra tu progreso para llevar un control de tu actividad física.",
                 color = Color.LightGray,
                 fontSize = 13.sp
             )
@@ -138,7 +230,7 @@ fun UserHomeScreen(
 
         // Main menu
         Text(
-            text = "My options",
+            text = "Mis opciones",
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -151,14 +243,14 @@ fun UserHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HomeOption(
-                title = "Routines",
+                title = "Rutinas",
                 icon = Icons.Default.FitnessCenter,
                 onClick = onNavigateToRoutine,
                 modifier = Modifier.weight(1f)
             )
 
             HomeOption(
-                title = "Progress",
+                title = "Progreso",
                 icon = Icons.Default.TrendingUp,
                 onClick = onNavigateToProgress,
                 modifier = Modifier.weight(1f)
@@ -172,14 +264,14 @@ fun UserHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HomeOption(
-                title = "Membership",
+                title = "Membresía",
                 icon = Icons.Default.CreditCard,
                 onClick = onNavigateToMembership,
                 modifier = Modifier.weight(1f)
             )
 
             HomeOption(
-                title = "Coach",
+                title = "Entrenador",
                 icon = Icons.Default.Chat,
                 onClick = onNavigateToChat,
                 modifier = Modifier.weight(1f)
@@ -189,7 +281,7 @@ fun UserHomeScreen(
         Spacer(modifier = Modifier.height(25.dp))
 
         Text(
-            text = "Every workout counts!",
+            text = "¡Cada entrenamiento cuenta!",
             color = GymudYellow,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,

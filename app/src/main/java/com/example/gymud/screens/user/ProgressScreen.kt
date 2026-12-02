@@ -80,8 +80,8 @@ fun ProgressScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ScreenTitle(
-            title = "Physical Progress",
-            subtitle = "Your physical measurements and progress"
+            title = "Progreso Físico",
+            subtitle = "Tus medidas y evolución física"
         )
 
         Button(
@@ -97,9 +97,9 @@ fun ProgressScreen(
         ) {
             Text(
                 text = if (showAddForm) {
-                    "CANCEL"
+                    "CANCELAR"
                 } else {
-                    "+ ADD NEW MEASUREMENT"
+                    "+ AÑADIR NUEVA MEDIDA"
                 },
                 fontWeight = FontWeight.Bold
             )
@@ -109,7 +109,7 @@ fun ProgressScreen(
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "New Physical Measurement",
+                        text = "Nueva Medida Física",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -118,25 +118,25 @@ fun ProgressScreen(
                     MeasurementInput(
                         value = weightInput,
                         onValueChange = { weightInput = it },
-                        label = "Weight (kg)"
+                        label = "Peso (kg)"
                     )
 
                     MeasurementInput(
                         value = heightInput,
                         onValueChange = { heightInput = it },
-                        label = "Height (cm)"
+                        label = "Altura (cm)"
                     )
 
                     MeasurementInput(
                         value = muscleMassInput,
                         onValueChange = { muscleMassInput = it },
-                        label = "Muscle Mass (kg)"
+                        label = "Masa Muscular (kg)"
                     )
 
                     MeasurementInput(
                         value = bodyFatInput,
                         onValueChange = { bodyFatInput = it },
-                        label = "Body Fat (%)"
+                        label = "Grasa Corporal (%)"
                     )
 
                     Button(
@@ -166,7 +166,7 @@ fun ProgressScreen(
                             )
                         } else {
                             Text(
-                                text = "SAVE MEASUREMENT",
+                                text = "GUARDAR MEDIDA",
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -176,7 +176,7 @@ fun ProgressScreen(
         }
 
         Text(
-            text = "Physical Summary",
+            text = "Resumen Físico",
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -188,7 +188,7 @@ fun ProgressScreen(
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Body Mass Index",
+                        text = "Índice de Masa Corporal",
                         color = Color.Gray,
                         fontSize = 13.sp
                     )
@@ -221,7 +221,7 @@ fun ProgressScreen(
                     HorizontalDivider(color = Color.Gray.copy(alpha = 0.3f))
 
                     MetricRow(
-                        label = "Muscle Mass Index",
+                        label = "Índice de Masa Muscular",
                         value = "${latestMeasurement.imm} %"
                     )
                 }
@@ -229,13 +229,13 @@ fun ProgressScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard(
-                    title = "Weight",
+                    title = "Peso",
                     value = "${latestMeasurement.weight} kg",
                     modifier = Modifier.weight(1f)
                 )
 
                 MetricCard(
-                    title = "Muscle Mass",
+                    title = "Masa Muscular",
                     value = "${latestMeasurement.muscleMass} kg",
                     modifier = Modifier.weight(1f)
                 )
@@ -243,13 +243,13 @@ fun ProgressScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard(
-                    title = "Body Fat",
+                    title = "Grasa Corporal",
                     value = "${latestMeasurement.bodyFat} %",
                     modifier = Modifier.weight(1f)
                 )
 
                 MetricCard(
-                    title = "Height",
+                    title = "Altura",
                     value = "${latestMeasurement.height} cm",
                     modifier = Modifier.weight(1f)
                 )
@@ -257,21 +257,21 @@ fun ProgressScreen(
         } else {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "You do not have any registered measurements yet.",
+                    text = "Aún no tienes medidas registradas.",
                     color = Color.Gray
                 )
             }
         }
 
         Text(
-            text = "Physical Evolution",
+            text = "Evolución Física",
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
         )
 
         ProgressChart(
-            title = "Weight Evolution",
+            title = "Evolución de Peso",
             measurements = measurements,
             valueSelector = { it.weight },
             unit = "kg",
@@ -279,7 +279,7 @@ fun ProgressScreen(
         )
 
         ProgressChart(
-            title = "Muscle Mass Evolution",
+            title = "Evolución de Masa Muscular",
             measurements = measurements,
             valueSelector = { it.muscleMass },
             unit = "kg",
@@ -287,7 +287,7 @@ fun ProgressScreen(
         )
 
         Text(
-            text = "Measurement History",
+            text = "Historial de Medidas",
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -296,7 +296,7 @@ fun ProgressScreen(
         if (measurements.isEmpty()) {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "No records available.",
+                    text = "No hay registros disponibles.",
                     color = Color.Gray
                 )
             }
@@ -407,7 +407,7 @@ private fun ProgressChart(
 
             if (values.isEmpty()) {
                 Text(
-                    text = "There is not enough data to display the chart.",
+                    text = "No hay suficientes datos para mostrar la gráfica.",
                     color = Color.Gray,
                     fontSize = 13.sp
                 )
@@ -416,7 +416,7 @@ private fun ProgressChart(
                 val maximum = values.maxOrNull() ?: 0.0
 
                 Text(
-                    text = "Latest record: ${values.last()} $unit",
+                    text = "Último registro: ${values.last()} $unit",
                     color = lineColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -503,13 +503,13 @@ private fun ProgressChart(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Oldest",
+                        text = "Antiguo",
                         color = Color.Gray,
                         fontSize = 11.sp
                     )
 
                     Text(
-                        text = "Newest",
+                        text = "Reciente",
                         color = Color.Gray,
                         fontSize = 11.sp
                     )
@@ -542,7 +542,7 @@ fun MeasurementHistoryCard(item: Measurement) {
                 )
 
                 Text(
-                    text = "BMI: ${item.bmi}",
+                    text = "IMC: ${item.bmi}",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -551,22 +551,22 @@ fun MeasurementHistoryCard(item: Measurement) {
             HorizontalDivider(color = Color.Gray.copy(alpha = 0.3f))
 
             MetricRow(
-                label = "Body Weight",
+                label = "Peso corporal",
                 value = "${item.weight} kg"
             )
 
             MetricRow(
-                label = "Muscle Mass",
+                label = "Masa muscular",
                 value = "${item.muscleMass} kg"
             )
 
             MetricRow(
-                label = "Body Fat",
+                label = "Grasa corporal",
                 value = "${item.bodyFat} %"
             )
 
             MetricRow(
-                label = "Height",
+                label = "Altura",
                 value = "${item.height} cm"
             )
         }
@@ -575,9 +575,9 @@ fun MeasurementHistoryCard(item: Measurement) {
 
 private fun getBmiCategory(bmi: Double): Pair<String, Color> {
     return when {
-        bmi < 18.5 -> Pair("Underweight", Color(0xFF29B6F6))
-        bmi < 25.0 -> Pair("Normal Weight", Color(0xFF66BB6A))
-        bmi < 30.0 -> Pair("Overweight", Color(0xFFFFA726))
-        else -> Pair("Obesity", Color(0xFFEF5350))
+        bmi < 18.5 -> Pair("Bajo peso", Color(0xFF29B6F6))
+        bmi < 25.0 -> Pair("Peso normal", Color(0xFF66BB6A))
+        bmi < 30.0 -> Pair("Sobrepeso", Color(0xFFFFA726))
+        else -> Pair("Obesidad", Color(0xFFEF5350))
     }
 }

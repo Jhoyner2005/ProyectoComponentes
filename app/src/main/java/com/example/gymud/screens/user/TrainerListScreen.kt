@@ -36,8 +36,8 @@ fun TrainerListScreen(
             .padding(20.dp)
     ) {
         ScreenTitle(
-            "Our Trainers",
-            "Meet our team and get in touch with them"
+            "Nuestros Entrenadores",
+            "Conoce a nuestro equipo y ponte en contacto con ellos"
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -54,7 +54,7 @@ fun TrainerListScreen(
 
             errorMessage != null -> {
                 Text(
-                    text = errorMessage ?: "Error loading trainers",
+                    text = errorMessage ?: "Error al cargar los entrenadores",
                     color = Color.Red
                 )
             }
@@ -62,7 +62,7 @@ fun TrainerListScreen(
             trainers.isEmpty() -> {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "There are no registered coaches yet.",
+                        "Aún no hay entrenadores registrados.",
                         color = Color.Gray
                     )
                 }
@@ -70,7 +70,7 @@ fun TrainerListScreen(
 
             else -> {
                 Text(
-                    "Trainers available: ${trainers.size}",
+                    "Entrenadores disponibles: ${trainers.size}",
                     color = GymudYellow,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
@@ -123,7 +123,7 @@ private fun TrainerCard(
                 )
 
                 Text(
-                    text = "Coach",
+                    text = "Entrenador",
                     color = GymudYellow,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -142,7 +142,7 @@ private fun TrainerCard(
         ) {
             Icon(Icons.Default.Chat, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Contact coach")
+            Text("Contactar entrenador")
         }
     }
 }
