@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -14,11 +16,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gymud.data.model.Chat
 import com.example.gymud.screens.common.*
 import com.example.gymud.viewmodel.ChatViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun ChatScreen(
@@ -34,33 +39,48 @@ fun ChatScreen(
 
     var messageText by remember { mutableStateOf("") }
 
+    val listState = rememberLazyListState()
+
     LaunchedEffect(userId, otherUserId) {
         chatViewModel.loadMessages(userId, otherUserId)
+    }
+
+    // Scroll automatically to the latest message
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.size - 1)
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(GymudDark)
-            .padding(16.dp)
     ) {
+
+        // Chat header
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GymudSurface)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.Default.ArrowBack,
+                    imageVector = Icons.Default.ArrowBack,
                     contentDescription = "Volver",
                     tint = GymudYellow
                 )
             }
 
-            Column {
+            Column(
+                modifier = Modifier.padding(start = 8.dp)
+            ) {
                 Text(
                     text = otherUserName,
                     color = Color.White,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleMedium
                 )
 
                 Text(
@@ -71,39 +91,54 @@ fun ChatScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = Color.DarkGray)
 
         if (userId.isBlank() || otherUserId.isBlank()) {
+
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Selecciona una conversación para comenzar.",
-                    color = Color.Gray
-                )
-            }
-        } else {
-            LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentAlignment = Alignment.Center
             ) {
+                Text(
+                    text = "No se ha seleccionado una conversación.",
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+        } else {
+
+            // Messages
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+
                 if (messages.isEmpty()) {
                     item {
                         Text(
-                            text = "Aún no hay mensajes. ¡Inicia la conversación!",
+                            text = "Aún no hay mensajes.\n¡Inicia la conversación!",
                             color = Color.Gray,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 30.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                .padding(top = 40.dp),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
 
-                items(messages, key = { it.id }) { message ->
+                items(
+                    items = messages,
+                    key = { it.id }
+                ) { message ->
+
                     MessageBubble(
                         message = message,
                         isMine = message.senderId == userId
@@ -111,58 +146,82 @@ fun ChatScreen(
                 }
             }
 
+            // Error message
             if (errorMessage != null) {
                 Text(
                     text = errorMessage ?: "",
                     color = Color.Red,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
+            // Message input
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GymudSurface)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+
                 OutlinedTextField(
                     value = messageText,
                     onValueChange = { messageText = it },
                     placeholder = {
                         Text(
-                            "Escribe un mensaje...",
+                            text = "Escribe un mensaje...",
                             color = Color.Gray
                         )
                     },
                     modifier = Modifier.weight(1f),
                     enabled = !isSending,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(24.dp),
                     colors = TextFieldDefaults.colors(
-                        unfocusedContainerColor = GymudSurface,
-                        focusedContainerColor = GymudSurface,
+                        unfocusedContainerColor = GymudDark,
+                        focusedContainerColor = GymudDark,
                         unfocusedTextColor = Color.White,
                         focusedTextColor = Color.White,
-                        cursorColor = GymudYellow
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    maxLines = 3
+                        cursorColor = GymudYellow,
+                        focusedIndicatorColor = GymudYellow,
+                        unfocusedIndicatorColor = Color.Transparent
+                    )
                 )
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                IconButton(
-                    onClick = {
-                        if (messageText.isNotBlank() && !isSending) {
-                            chatViewModel.sendMessage(messageText)
-                            messageText = ""
-                        }
-                    },
-                    enabled = messageText.isNotBlank() && !isSending
+                Surface(
+                    shape = CircleShape,
+                    color = if (messageText.isNotBlank() && !isSending) {
+                        GymudYellow
+                    } else {
+                        Color.DarkGray
+                    }
                 ) {
-                    Icon(
-                        Icons.Default.Send,
-                        contentDescription = "Enviar mensaje",
-                        tint = GymudYellow
-                    )
+                    IconButton(
+                        onClick = {
+                            if (messageText.isNotBlank() && !isSending) {
+                                chatViewModel.sendMessage(messageText)
+                                messageText = ""
+                            }
+                        },
+                        enabled = messageText.isNotBlank() && !isSending
+                    ) {
+                        if (isSending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Send,
+                                contentDescription = "Enviar mensaje",
+                                tint = Color.Black
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -174,6 +233,11 @@ private fun MessageBubble(
     message: Chat,
     isMine: Boolean
 ) {
+    val messageTime = remember(message.timestamp) {
+        SimpleDateFormat("HH:mm", Locale.getDefault())
+            .format(message.timestamp.toDate())
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) {
@@ -184,15 +248,40 @@ private fun MessageBubble(
     ) {
         Surface(
             color = if (isMine) GymudYellow else GymudSurface,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.widthIn(max = 280.dp)
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (isMine) 16.dp else 4.dp,
+                bottomEnd = if (isMine) 4.dp else 16.dp
+            ),
+            modifier = Modifier.widthIn(max = 290.dp)
         ) {
-            Text(
-                text = message.message,
-                color = if (isMine) Color.Black else Color.White,
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = 12.dp,
+                    vertical = 9.dp
+                )
+            ) {
+                Text(
+                    text = message.message,
+                    color = if (isMine) Color.Black else Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = messageTime,
+                    color = if (isMine) {
+                        Color.DarkGray
+                    } else {
+                        Color.LightGray
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(top = 4.dp)
+                )
+            }
         }
     }
 }
+

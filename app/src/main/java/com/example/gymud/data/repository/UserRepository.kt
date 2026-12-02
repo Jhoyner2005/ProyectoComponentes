@@ -36,4 +36,40 @@ class UserRepository {
             listener.remove()
         }
     }
+
+    // Listen to clients assigned to a trainer in real time
+    fun getAssignedClientsStream(trainerId: String): Flow<List<User>> = callbackFlow {
+
+        if (trainerId.isBlank()) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+
+        val listener = firestore.collection("users")
+            .whereEqualTo("trainerId", trainerId)
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+
+                val clients = snapshot?.documents?.mapNotNull { document ->
+                    val user = document.toObject(User::class.java)
+
+                    if (user?.role == "USER") {
+                        user.copy(uid = document.id)
+                    } else {
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(clients)
+            }
+
+        awaitClose {
+            listener.remove()
+        }
+    }
 }

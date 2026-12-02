@@ -24,6 +24,7 @@ import com.example.gymud.viewmodel.AdminViewModel
 import com.example.gymud.viewmodel.AuthState
 import com.example.gymud.viewmodel.AuthViewModel
 import com.example.gymud.viewmodel.ProgressViewModel
+import com.example.gymud.viewmodel.TrainerViewModel
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
@@ -50,8 +51,78 @@ class MainActivity : ComponentActivity() {
                         mutableStateOf("")
                     }
 
-                    var selectedTrainer by remember {
+                    var selectedChatUser by remember {
                         mutableStateOf<User?>(null)
+                    }
+
+                    val firestore = FirebaseFirestore.getInstance()
+
+                    // Open the assigned trainer's conversation for a client
+                    fun openAssignedTrainerChat() {
+                        if (currentUserId.isBlank()) {
+                            Toast.makeText(
+                                context,
+                                "No se pudo identificar al usuario.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return
+                        }
+
+                        firestore.collection("users")
+                            .document(currentUserId)
+                            .get()
+                            .addOnSuccessListener { clientDocument ->
+
+                                val trainerId =
+                                    clientDocument.getString("trainerId")
+
+                                if (trainerId.isNullOrBlank()) {
+                                    Toast.makeText(
+                                        context,
+                                        "Todavía no tienes un entrenador asignado.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    return@addOnSuccessListener
+                                }
+
+                                firestore.collection("users")
+                                    .document(trainerId)
+                                    .get()
+                                    .addOnSuccessListener { trainerDocument ->
+
+                                        val trainer = trainerDocument
+                                            .toObject(User::class.java)
+                                            ?.copy(uid = trainerDocument.id)
+
+                                        if (trainer == null ||
+                                            trainer.role != "TRAINER"
+                                        ) {
+                                            Toast.makeText(
+                                                context,
+                                                "No se encontró tu entrenador.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            return@addOnSuccessListener
+                                        }
+
+                                        selectedChatUser = trainer
+                                        navController.navigate("chat_screen")
+                                    }
+                                    .addOnFailureListener { error ->
+                                        Toast.makeText(
+                                            context,
+                                            "Error al buscar entrenador: ${error.localizedMessage}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                            }
+                            .addOnFailureListener { error ->
+                                Toast.makeText(
+                                    context,
+                                    "Error al consultar usuario: ${error.localizedMessage}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                     }
 
                     LaunchedEffect(authState) {
@@ -61,15 +132,18 @@ class MainActivity : ComponentActivity() {
 
                                 currentUserId = uid
 
-                                FirebaseFirestore.getInstance()
-                                    .collection("users")
+                                firestore.collection("users")
                                     .document(uid)
                                     .get()
                                     .addOnSuccessListener { document ->
 
-                                        val role = document.getString("role") ?: "USER"
+                                        val role =
+                                            document.getString("role") ?: "USER"
+
                                         currentUserName =
                                             document.getString("name") ?: "Usuario"
+
+                                        selectedChatUser = null
 
                                         val destination = when (role) {
                                             "ADMIN" -> "admin_home"
@@ -87,12 +161,11 @@ class MainActivity : ComponentActivity() {
                                         authViewModel.resetState()
                                     }
                                     .addOnFailureListener {
-                                        navController.navigate("user_home") {
-                                            popUpTo("login") {
-                                                inclusive = false
-                                            }
-                                            launchSingleTop = true
-                                        }
+                                        Toast.makeText(
+                                            context,
+                                            "No se pudieron cargar los datos del usuario.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
 
                                         authViewModel.resetState()
                                     }
@@ -184,13 +257,12 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate("user_membership")
                                 },
                                 onNavigateToChat = {
-                                    navController.navigate("trainer_list")
+                                    openAssignedTrainerChat()
                                 },
                                 onLogout = {
                                     authViewModel.logout()
-
                                     currentUserId = ""
-                                    selectedTrainer = null
+                                    selectedChatUser = null
 
                                     navController.navigate("login") {
                                         popUpTo("login") {
@@ -222,16 +294,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // TRAINER DIRECTORY
-                        composable("trainer_list") {
-                            TrainerListScreen(
-                                onTrainerSelected = { trainer ->
-                                    selectedTrainer = trainer
-                                    navController.navigate("chat_screen")
-                                }
-                            )
-                        }
-
                         // TRAINER
                         composable("trainer_home") {
                             TrainerHomeScreen(
@@ -240,12 +302,13 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate("assign_routine")
                                 },
                                 onNavigateToChat = {
-                                    navController.navigate("chat_screen")
+                                    navController.navigate("trainer_clients")
                                 },
                                 onLogout = {
                                     authViewModel.logout()
                                     currentUserId = ""
-                                    selectedTrainer = null
+                                    selectedChatUser = null
+
                                     navController.navigate("login") {
                                         popUpTo("login") {
                                             inclusive = false
@@ -260,11 +323,29 @@ class MainActivity : ComponentActivity() {
                             AssignRoutineScreen()
                         }
 
+                        // Trainer's assigned clients
+                        composable("trainer_clients") {
+                            val trainerViewModel: TrainerViewModel = viewModel()
+
+                            TrainerClientsScreen(
+                                trainerId = currentUserId,
+                                trainerViewModel = trainerViewModel,
+                                onClientSelected = { client ->
+                                    selectedChatUser = client
+                                    navController.navigate("chat_screen")
+                                },
+                                onBack = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
+                        // Shared chat screen for both roles
                         composable("chat_screen") {
                             ChatScreen(
                                 userId = currentUserId,
-                                otherUserId = selectedTrainer?.uid ?: "",
-                                otherUserName = selectedTrainer?.name ?: "Messages",
+                                otherUserId = selectedChatUser?.uid ?: "",
+                                otherUserName = selectedChatUser?.name ?: "Mensajes",
                                 onBack = {
                                     navController.popBackStack()
                                 }
@@ -285,7 +366,8 @@ class MainActivity : ComponentActivity() {
                                 onLogout = {
                                     authViewModel.logout()
                                     currentUserId = ""
-                                    selectedTrainer = null
+                                    selectedChatUser = null
+
                                     navController.navigate("login") {
                                         popUpTo("login") {
                                             inclusive = false

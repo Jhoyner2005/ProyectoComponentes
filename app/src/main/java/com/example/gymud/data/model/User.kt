@@ -1,3 +1,4 @@
+
 package com.example.gymud.data.model
 
 import com.google.firebase.Timestamp
@@ -8,8 +9,14 @@ data class User(
     val name: String = "",
     val email: String = "",
     val role: String = "USER",
-    @get:PropertyName("membershipActive") @set:PropertyName("membershipActive") @field:PropertyName("membershipActive")
+
+    @get:PropertyName("membershipActive")
+    @set:PropertyName("membershipActive")
+    @field:PropertyName("membershipActive")
     var isMembershipActive: Boolean = false,
+
     val membershipEndDate: Timestamp? = null,
-    val lastPaymentAmount: Double = 0.0
+    val lastPaymentAmount: Double = 0.0,
+
+    val trainerId: String? = null
 )
